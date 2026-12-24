@@ -24,7 +24,12 @@ Locally, leads are appended to `data/leads.ndjson` (gitignored). **This repo is 
 
 ### Production storage
 
-Serverless hosts have no persistent disk, so in production set `LEAD_STORE=webhook` and point `LEAD_WEBHOOK_URL` at a Zapier/Make/n8n hook, your CRM, or your own API. Configure at least one alert channel so nobody waits.
+Serverless hosts have no persistent disk. Connect Upstash Redis (Vercel: Storage > Upstash for Redis) and/or set `LEAD_WEBHOOK_URL` for a Zapier/Make/n8n hook or CRM; a lead counts as saved when any destination accepts it. Configure at least one alert channel so nobody waits.
+
+- `/api/health` says whether a lead submitted now would be saved and would alert someone (200 when ready, 503 with a list of problems when not). Point an uptime monitor at it.
+- `/admin/leads` is a password-protected lead inbox with CSV export (set `ADMIN_PASSWORD`; needs Redis in production).
+- With Redis, repeat submissions from the same phone within 7 days are flagged `(REPEAT)`, and rate limits are shared across instances.
+- `npm test` runs the backend unit tests (Vitest).
 
 ## Settlement calculator
 
