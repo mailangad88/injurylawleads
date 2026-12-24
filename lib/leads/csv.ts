@@ -1,4 +1,5 @@
 import type { Lead } from "./schema";
+import type { LeadStatus } from "./status";
 
 const COLUMNS: [string, (l: Lead) => unknown][] = [
   ["created_at", (l) => l.createdAt],
@@ -24,6 +25,8 @@ const COLUMNS: [string, (l: Lead) => unknown][] = [
   ["fbclid", (l) => l.tracking.utm.fbclid ?? ""],
   ["consent_version", (l) => l.consentVersion],
   ["consent_hash", (l) => l.consentHash],
+  ["trustedform_cert", (l) => l.certificates?.trustedForm ?? ""],
+  ["jornaya_leadid", (l) => l.certificates?.jornayaLeadId ?? ""],
   ["ip", (l) => l.tracking.ip ?? ""],
   ["user_agent", (l) => l.tracking.userAgent ?? ""],
   ["lead_id", (l) => l.id],
@@ -36,8 +39,17 @@ function cell(value: unknown) {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export function leadsToCsv(leads: Lead[]) {
-  const rows = [COLUMNS.map(([h]) => h).join(",")];
-  for (const lead of leads) rows.push(COLUMNS.map(([, get]) => cell(get(lead))).join(","));
+const STATUS_COLUMNS: [string, (s?: LeadStatus) => unknown][] = [
+  ["status", (s) => s?.status ?? "new"],
+  ["status_note", (s) => s?.note ?? ""],
+  ["first_call_at", (s) => s?.firstTouchAt ?? ""],
+];
+
+export function leadsToCsv(leads: Lead[], statuses: Record<string, LeadStatus> = {}) {
+  const rows = [[...COLUMNS, ...STATUS_COLUMNS].map(([h]) => h).join(",")];
+  for (const lead of leads) {
+    const s = statuses[lead.id];
+    rows.push([...COLUMNS.map(([, get]) => cell(get(lead))), ...STATUS_COLUMNS.map(([, get]) => cell(get(s)))].join(","));
+  }
   return rows.join("\r\n") + "\r\n";
 }

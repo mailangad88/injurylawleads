@@ -63,6 +63,8 @@ export type Lead = LeadInput & {
   consentHash: string;
   // Set when the same phone number sent a request in the last 7 days.
   duplicateOf?: string | null;
+  // Third-party consent certificates, when those scripts are installed on the site.
+  certificates?: { trustedForm?: string; jornayaLeadId?: string };
   tracking: {
     ip: string | null;
     userAgent: string | null;

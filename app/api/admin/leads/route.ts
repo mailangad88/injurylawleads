@@ -1,4 +1,5 @@
 import { leadsToCsv } from "@/lib/leads/csv";
+import { getStatuses } from "@/lib/leads/status";
 import { listLeads } from "@/lib/leads/store";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const limit = Math.min(Math.max(Number(new URL(request.url).searchParams.get("limit")) || 1000, 1), 10_000);
   const leads = await listLeads(limit);
-  return new Response(leadsToCsv(leads), {
+  const statuses = await getStatuses(leads.map((l) => l.id));
+  return new Response(leadsToCsv(leads, statuses), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"`,

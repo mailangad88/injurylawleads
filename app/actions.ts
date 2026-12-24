@@ -1,9 +1,11 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { consentHash, CONSENT_VERSION } from "@/lib/leads/consent";
+import { sendConversions } from "@/lib/leads/conversions";
 import { findDuplicate } from "@/lib/leads/dedupe";
 import { notifyNewLead } from "@/lib/leads/notify";
 import { rateLimited } from "@/lib/leads/rate-limit";
@@ -21,6 +23,15 @@ const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_c
 
 function str(v: FormDataEntryValue | null) {
   return typeof v === "string" ? v : "";
+}
+
+// TrustedForm certificate URLs look like https://cert.trustedform.com/<40 hex>.
+function trustedFormUrl(v: string) {
+  return /^https:\/\/cert\.trustedform\.com\/[0-9a-f]{40}$/.test(v) ? v : undefined;
+}
+
+function jornayaId(v: string) {
+  return /^[0-9A-F-]{36}$/i.test(v) ? v : undefined;
 }
 
 export async function submitLead(_prev: LeadFormState, formData: FormData): Promise<LeadFormState> {
@@ -79,6 +90,10 @@ export async function submitLead(_prev: LeadFormState, formData: FormData): Prom
     consentVersion: CONSENT_VERSION,
     consentHash: consentHash(),
     duplicateOf: await findDuplicate(parsed.data.phone, id),
+    certificates: {
+      trustedForm: trustedFormUrl(str(formData.get("xxTrustedFormCertUrl"))),
+      jornayaLeadId: jornayaId(str(formData.get("universal_leadid"))),
+    },
     tracking: {
       ip,
       userAgent: h.get("user-agent"),
@@ -107,6 +122,15 @@ export async function submitLead(_prev: LeadFormState, formData: FormData): Prom
       message: "Sorry, something went wrong on our side and your request was not sent. Please try again or call us.",
     };
   }
+
+  const jar = await cookies();
+  const clickIds = { ga: jar.get("_ga")?.value, fbp: jar.get("_fbp")?.value, fbc: jar.get("_fbc")?.value };
+  after(async () => {
+    const result = await sendConversions(lead, clickIds);
+    for (const [platform, r] of Object.entries(result)) {
+      if (r.startsWith("failed")) console.error(`[lead ${lead.id}] ${platform} conversion ${r}`);
+    }
+  });
 
   redirect(`/thank-you?p=${lead.priority === "cold" ? "c" : "w"}`);
 }
