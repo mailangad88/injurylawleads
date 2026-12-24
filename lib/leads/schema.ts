@@ -24,7 +24,10 @@ export function normalizeUsPhone(input: string) {
   const digits = input.replace(/\D/g, "");
   const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   // NANP: area code and exchange can't start with 0 or 1.
-  return /^[2-9]\d{2}[2-9]\d{6}$/.test(ten) ? `+1${ten}` : null;
+  if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(ten)) return null;
+  // Obvious fakes: one repeated digit, or the 555-01XX range reserved for fiction.
+  if (/^(\d)\1{9}$/.test(ten) || /^\d{3}55501\d{2}$/.test(ten)) return null;
+  return `+1${ten}`;
 }
 
 export const leadSchema = z.object({
@@ -58,6 +61,10 @@ export type Lead = LeadInput & {
   consent: "on";
   consentVersion: string;
   consentHash: string;
+  // Set when the same phone number sent a request in the last 7 days.
+  duplicateOf?: string | null;
+  // Third-party consent certificates, when those scripts are installed on the site.
+  certificates?: { trustedForm?: string; jornayaLeadId?: string };
   tracking: {
     ip: string | null;
     userAgent: string | null;

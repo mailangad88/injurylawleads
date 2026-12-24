@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { submitLead, type LeadFormState } from "@/app/actions";
 import { categories } from "@/lib/categories";
 import { treatmentOptions, whenOptions } from "@/lib/leads/schema";
@@ -70,6 +70,16 @@ export function LeadForm({ consentText, defaultIncidentType = "", defaultState =
     setStep(2);
   }
 
+  // Submitting through the form's action prop makes React clear every field once the
+  // action returns, so a typo in the phone number would wipe the whole form. Calling
+  // the action ourselves keeps what the person typed. The action prop stays as the
+  // no-JavaScript fallback.
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  }
+
   const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/20";
   const lbl = "mb-1 block text-sm font-medium text-slate-800";
   const err = (name: string) => errors[name] && <p className="mt-1 text-sm text-red-700">{errors[name]}</p>;
@@ -78,6 +88,7 @@ export function LeadForm({ consentText, defaultIncidentType = "", defaultState =
     <form
       ref={formRef}
       action={action}
+      onSubmit={onSubmit}
       className={`rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-lg ${compact ? "p-5" : "p-6 md:p-8"}`}
       noValidate={step === 1}
     >

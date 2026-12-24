@@ -24,7 +24,16 @@ Locally, leads are appended to `data/leads.ndjson` (gitignored). **This repo is 
 
 ### Production storage
 
-Serverless hosts have no persistent disk, so in production set `LEAD_STORE=webhook` and point `LEAD_WEBHOOK_URL` at a Zapier/Make/n8n hook, your CRM, or your own API. Configure at least one alert channel so nobody waits.
+Serverless hosts have no persistent disk. Connect Upstash Redis (Vercel: Storage > Upstash for Redis) and/or set `LEAD_WEBHOOK_URL` for a Zapier/Make/n8n hook or CRM; a lead counts as saved when any destination accepts it. Configure at least one alert channel so nobody waits.
+
+- `/api/health` says whether a lead submitted now would be saved and would alert someone (200 when ready, 503 with a list of problems when not). Point an uptime monitor at it.
+- `/admin/leads` is a password-protected lead inbox with CSV export (set `ADMIN_PASSWORD`; needs Redis in production).
+- With Redis, repeat submissions from the same phone within 7 days are flagged `(REPEAT)`, and rate limits are shared across instances.
+- In the inbox, set each lead's follow-up status (no answer, spoke with them, qualified, sent to a firm, not a fit). The first change stops the speed-to-lead clock, and the inbox shows the median time to first call.
+- `/api/cron/leads?task=summary` sends a daily email/Slack summary (scheduled in `vercel.json`). `?task=overdue` reminds the team about hot and warm leads nobody has called after `LEAD_REMINDER_MINUTES`; Vercel Hobby cron only runs daily, so call it every 5 minutes from an external scheduler. Both need `CRON_SECRET`.
+- Server-side conversions: set `META_PIXEL_ID` + `META_CAPI_TOKEN` and/or `GA4_MEASUREMENT_ID` + `GA4_API_SECRET` to report each new (non-repeat) lead to Meta and Google from the server. Update the privacy policy first: Meta receives hashed contact details.
+- Consent certificates: if you add the TrustedForm or Jornaya LeadiD script from your account (place it before `</body>` in `app/layout.tsx`), the `xxTrustedFormCertUrl` or `universal_leadid` field it adds to the form is saved on the lead and in the CSV.
+- `npm test` runs the backend unit tests (Vitest). GitHub Actions runs tests, typecheck, the copy checker and a build on every pull request.
 
 ## Settlement calculator
 
